@@ -1,0 +1,816 @@
+=== Document: ElderCare_AI_PRD.docx ===
+🌿 ElderCare AI
+Voice-Controlled Assistant for the Elderly
+Product Requirements Document (PRD)
+Version 1.0  ·  March 2026  ·  Confidential
+Product Name
+ElderCare AI
+Document Type
+Product Requirements Document
+Version
+1.0
+Date
+March 2026
+Status
+In Development
+Tech Stack
+LangChain · ChromaDB · HuggingFace · Gemini · Gradio
+1. Executive Summary
+ElderCare AI is a voice-controlled, AI-powered assistant built specifically for senior citizens in India. It leverages Retrieval-Augmented Generation (RAG) to provide accurate, cited answers about government financial schemes, medication guidance, and emergency support — all through natural language conversation and voice interaction.
+The product is designed to bridge a critical accessibility gap: millions of Indian seniors are entitled to government benefits but cannot navigate complex portals, and may live alone without daily caregiving support. ElderCare AI makes this information available to them in simple spoken language, 24/7.
+2. Problem Statement
+2.1 The Challenge
+India has over 140 million citizens aged 60 and above. This population faces three compounding challenges:
+Awareness gap — Over 60% of eligible senior citizens do not access government financial schemes (PMVVY, SCSS, IGNOAPS, etc.) due to lack of awareness or inability to navigate bureaucratic processes.
+Health management — Managing multiple medications is one of the leading causes of preventable hospitalisations among the elderly. Missed doses and drug interactions are common.
+Isolation — 35% of elderly Indians live alone or with limited social contact, contributing to declining cognitive and emotional health.
+2.2 Why Existing Solutions Fall Short
+Solution
+Limitation
+ElderCare AI Advantage
+Government websites
+Complex UI, requires literacy
+Voice-first, plain language
+Generic LLMs (ChatGPT)
+Hallucinate scheme details, no citations
+RAG-grounded, verified knowledge base
+SMS helplines
+One-way, not conversational
+Multi-turn dialogue, follow-ups
+Mobile health apps
+Require smartphone literacy
+Voice I/O reduces literacy barrier
+3. Goals & Success Metrics
+3.1 Primary Goals
+Provide accurate, hallucination-free answers about government schemes using RAG
+Enable voice-based interaction for users with limited typing ability
+Maintain multi-turn conversation context for follow-up questions
+Deliver emergency guidance within 2 seconds of an emergency keyword being detected
+3.2 Success Metrics (KPIs)
+Metric
+Target
+Measurement Method
+Answer faithfulness (RAG)
+> 85%
+RAGAS faithfulness score
+Answer relevancy
+> 80%
+RAGAS answer relevancy
+Context retrieval precision
+> 75%
+Hit rate @ k=4
+Emergency response latency
+< 2 seconds
+Keyword fast-path timing
+Voice transcription accuracy
+> 85% WER
+Manual evaluation sample
+Query rewrite improvement rate
+> 70% of follow-ups
+Before/after retrieval comparison
+4. Target Users & Personas
+4.1 Primary Persona — Ramaiah, 72
+Background
+Retired government clerk. Lives with spouse in Bengaluru. Son lives abroad.
+Tech comfort
+Uses WhatsApp. Cannot navigate websites. Prefers speaking to typing.
+Pain points
+Unsure which pension scheme he qualifies for. Forgets afternoon medication. No one to ask basic questions.
+Goals
+Understand financial entitlements. Get medication reminders. Feel less alone.
+4.2 Secondary Persona — Lakshmi, 65
+Background
+Widow. Below Poverty Line. Lives in rural Tamil Nadu with daughter's family.
+Tech comfort
+No smartphone. Family's shared phone. Prefers voice entirely.
+Pain points
+Entitled to IGNOAPS pension but never applied. Needs health insurance. No awareness of schemes.
+Goals
+Find out what benefits she qualifies for and how to apply.
+5. Features & Functional Requirements
+5.1 Core Feature: RAG-Powered Q&A
+The primary feature — answering questions grounded in a verified knowledge base of government schemes, medication guides, and emergency procedures.
+Must retrieve context using hybrid search (semantic + BM25 keyword)
+Must include source citations in every factual answer
+Must refuse to answer and acknowledge uncertainty when context is insufficient
+Must handle scheme-specific keywords (PMVVY, SCSS, IGNOAPS) via BM25 retrieval
+Retrieval must use Reciprocal Rank Fusion to merge semantic and keyword rankings
+5.2 Core Feature: Voice Interaction
+Speech-to-text using Google Speech Recognition (SpeechRecognition library)
+Text-to-speech for all responses using gTTS
+Voice input via microphone in Gradio UI
+Audio auto-plays response — user does not need to click
+STT must support Indian English accent patterns
+Graceful fallback to text if microphone unavailable
+5.3 Core Feature: Conversational Memory
+Maintain last 6 messages (3 turns) in sliding window memory
+Query rewriting resolves pronouns and references from prior turns
+'Clear conversation' button resets context for new session
+Memory must not persist across app restarts (session-scoped)
+5.4 Core Feature: Emergency Fast-Path
+Emergency responses bypass the RAG pipeline entirely for speed.
+Keyword detection: 'help', 'chest pain', 'emergency', 'ambulance', 'fell', 'can't breathe', and 14 others
+Response delivered in < 2 seconds — no vector retrieval
+Always includes: Ambulance (108), Police (100), Health helpline (104), Senior Citizen helpline (14567)
+TTS reads emergency numbers aloud
+5.5 Knowledge Base Domains
+Domain
+Content
+Source Format
+Government Schemes
+PMVVY, SCSS, IGNOAPS, Ayushman Bharat, RVY, Annapurna, Railway Concessions, Tax Benefits
+.txt / .pdf
+Medication Guide
+Common elderly medications, dosing, interactions, safety tips
+.txt / .pdf
+Emergency Procedures
+Helplines, what to do in health emergencies
+Hardcoded fast-path
+Wellness (Future)
+Mental health, loneliness, exercise for seniors
+.pdf
+6. System Architecture
+6.1 Architecture Overview
+ElderCare AI follows a modular RAG architecture with four distinct layers:
+Layer
+Component
+Description
+Presentation
+Gradio UI
+Web app with text tab, voice tab, emergency panel
+Voice I/O
+voice_handler.py
+STT via SpeechRecognition, TTS via gTTS
+RAG Pipeline
+rag_engine.py
+Query rewriting → Hybrid retrieval → Generation
+Storage
+ChromaDB
+Persistent vector store, embedded via HuggingFace
+6.2 Advanced RAG Pipeline — Step by Step
+User Input — Text or voice message received via Gradio UI.
+Emergency Fast-Path — Keyword scan bypasses RAG. Returns emergency numbers in < 2s.
+Query Rewriting — Gemini LLM resolves pronouns and follow-up references into a standalone search query using chat history.
+Hybrid Retrieval — ChromaDB MMR semantic search (k=5) runs in parallel with BM25 keyword search (k=5). Results fused via Reciprocal Rank Fusion (60% semantic, 40% keyword).
+Answer Generation — Top 4 de-duplicated chunks injected into prompt with chat history. Gemini 1.5 Flash generates a warm, cited, elderly-friendly response.
+History Update — Conversation appended to sliding window memory (last 6 messages).
+7. Technology Stack
+Category
+Technology
+Justification
+Orchestration
+LangChain 0.2
+Industry-standard. EnsembleRetriever, ChatPromptTemplate, MessagesPlaceholder all used.
+Vector DB
+ChromaDB 0.5
+Local-first, no cloud dependency, persistent storage, MMR search support.
+Embeddings
+all-MiniLM-L6-v2 (HuggingFace)
+Free, local, 384-dim vectors, fast on CPU, strong semantic performance.
+Keyword Search
+BM25 (rank_bm25)
+Sparse retrieval catches exact scheme/drug names missed by dense vectors.
+LLM
+Gemini 1.5 Flash
+Free API tier, 1M context window, fast inference, strong instruction following.
+Voice Input
+SpeechRecognition
+Google STT via free API. Supports en-IN locale for Indian English.
+Voice Output
+gTTS
+Natural-sounding TTS, configurable speed (slower for elderly users).
+UI Framework
+Gradio 4.x
+Rapid deployment, built-in audio components, accessible on any browser.
+Doc Loading
+PyPDF + TextLoader
+Supports .pdf and .txt knowledge base files.
+8. Non-Functional Requirements
+8.1 Performance
+Normal RAG response: < 5 seconds end-to-end
+Emergency response: < 2 seconds (fast-path, no retrieval)
+DB initialisation: < 60 seconds for up to 50 documents
+Voice transcription: < 3 seconds for 10-second audio clip
+8.2 Accessibility
+Large, readable font sizes in UI (minimum 1.05rem body text)
+High-contrast warm colour palette (WCAG AA compliant)
+Voice-first design — all features accessible without keyboard
+Short, simple responses (3–5 sentences) — no jargon
+TTS slow mode configurable for users who prefer slower speech
+8.3 Reliability & Safety
+Hallucination prevention: answers must be grounded in retrieved context only
+Source citation required on every factual response
+'I don't know' response when context is insufficient — no fabrication
+Medical disclaimer on all medication-related answers
+Emergency fast-path must function even if RAG pipeline errors
+8.4 Privacy & Data
+No user data stored beyond current session (no persistent user profiles)
+Conversations cleared on page refresh or explicit reset
+Knowledge base documents stored locally — no external API for retrieval
+Only the LLM query (rewritten question + context) sent to Gemini API
+9. User Stories
+#
+As a...
+I want to...
+So that...
+US-01
+Senior citizen
+Ask about government schemes in plain language
+I know what financial help I qualify for
+US-02
+Senior citizen
+Ask follow-up questions naturally ('what about that?')
+I don't need to repeat context each time
+US-03
+Senior citizen
+Speak my question instead of typing
+I can use it even with arthritis or low vision
+US-04
+Senior citizen
+Hear the answer read aloud to me
+I don't need to read a screen
+US-05
+Senior citizen
+Say 'emergency' and get help numbers immediately
+I get help within seconds during a health crisis
+US-06
+Senior citizen
+Ask about my blood pressure medication
+I understand side effects and timing
+US-07
+Senior citizen
+See the source of every answer
+I trust the information is verified
+US-08
+Caregiver/family
+Add custom PDF documents to the knowledge base
+The assistant knows about our specific doctor's instructions
+10. Out of Scope (v1.0)
+The following are explicitly excluded from version 1.0 to maintain focus:
+Scheduled medication reminders (requires background task scheduler — planned for v1.1)
+Multi-language support — Hindi, Tamil, Telugu (planned for v1.2)
+WhatsApp or SMS interface (planned for v1.3)
+User authentication or persistent user profiles
+Real-time government scheme data (live API integration)
+Fine-tuned embedding model on Indian government corpus
+Mobile native app (iOS / Android)
+Clinical-grade medical advice — this tool is informational only
+11. Risks & Mitigations
+Risk
+Severity
+Probability
+Mitigation
+LLM hallucination on medical info
+High
+Medium
+RAG grounding + medical disclaimer on all health answers
+Government scheme details change
+Medium
+High
+Modular knowledge base — easy to update source files and rebuild DB
+Voice recognition fails for elderly speech
+Medium
+Medium
+Text input always available as fallback. Noise threshold tuning.
+Gemini API rate limits
+Low
+Low
+Free tier is 15 RPM — well within expected usage. Can switch to Gemini Pro.
+User trusts bot for emergency over calling 108
+High
+Low
+Emergency fast-path always emphasises CALLING the number, not relying on bot
+12. Product Roadmap
+Version
+Timeline
+Features
+v1.0 — MVP
+March 2026
+Hybrid RAG, voice I/O, chat memory, query rewriting, emergency fast-path, Gradio UI, Indian government schemes KB
+v1.1
+Q2 2026
+Medication reminders via APScheduler, evaluation pipeline (RAGAS metrics), RAPTOR hierarchical indexing for large PDFs
+v1.2
+Q3 2026
+Hindi + Tamil language support, multi-language TTS, regional scheme data by state
+v1.3
+Q4 2026
+WhatsApp integration (Twilio API), user profile persistence, caregiver dashboard
+v2.0
+2027
+Fine-tuned embedding model on Indian govt corpus, adaptive retrieval (Self-RAG), mobile app
+13. Glossary
+Term
+Definition
+RAG
+Retrieval-Augmented Generation — LLM answers grounded in retrieved documents
+Hybrid Search
+Combining dense (semantic) and sparse (BM25 keyword) retrieval
+RRF
+Reciprocal Rank Fusion — algorithm to merge ranked lists from multiple retrievers
+MMR
+Max Marginal Relevance — retrieval strategy that balances relevance and diversity
+BM25
+Best Match 25 — probabilistic keyword-based ranking function
+ChromaDB
+Open-source vector database for storing and querying document embeddings
+Embedding
+Numerical vector representation of text capturing semantic meaning
+Query Rewriting
+LLM-based reformulation of follow-up questions into standalone queries
+PMVVY
+Pradhan Mantri Vaya Vandana Yojana — pension scheme for seniors 60+
+SCSS
+Senior Citizens Savings Scheme — post office/bank savings at 8.2% p.a.
+IGNOAPS
+Indira Gandhi National Old Age Pension Scheme — BPL pension
+RAGAS
+RAG Assessment — automated evaluation framework for RAG pipelines
+STT
+Speech-to-Text — converting spoken audio to written text
+TTS
+Text-to-Speech — converting written text to spoken audio
+—
+ElderCare AI PRD v1.0  ·  March 2026  ·  Built with care for those who need it most.
+
+=== Document: MobileAIChatbot_DesignDoc.docx ===
+DESIGN DOCUMENT
+Mobile AI Chatbot
+Visual Identity & UI System — Based on Ronas IT Design Concept
+Version 1.0  ·  March 2026  ·  Reference: dribbble.com/shots/25640525
+Design by
+Ronas IT | UI/UX Team
+Design type
+Mobile App UI Concept (3 screens)
+Platform
+Mobile (iOS / Android)
+Style
+Dark theme · Pink-purple gradient accent · Minimal
+Document use
+ElderCare AI — UI adaptation reference
+1. Design Overview
+This document captures the complete visual design system from the Ronas IT Mobile AI Chatbot concept (Dribbble shot #25640525). It serves as the authoritative reference for implementing or adapting this UI — covering colour palette, typography, screen anatomy, component patterns, interaction design, and accessibility.
+The design solves a core UX challenge in AI products: making a powerful, multi-modal chatbot feel approachable and effortless on a small mobile screen. It does this through three intentional decisions:
+A dark background that reduces visual fatigue and makes the interface comfortable for nighttime use.
+A bold pink-to-purple gradient that creates unmistakable visual identity and draws the eye to interactive elements.
+Ruthless simplicity — no unnecessary chrome, no competing visual layers.
+2. Design Principles
+Principle
+Tagline
+In practice
+Simplicity First
+Beginners should feel at home immediately
+No unnecessary controls, minimal copy, generous whitespace
+Dark & Bold
+Confident, modern, easy on the eyes
+Near-black background; gradient accent creates focus without noise
+Voice-Native
+Speaking is as easy as typing
+Dedicated voice screen with full-screen affordance; mic is a primary action
+Contextual Memory
+The app remembers where you left off
+Home screen shows query history; conversation persists across sessions
+Hierarchy via Colour
+Pink = do this. Dark = context.
+Gradient reserved for CTAs and active states; neutrals for background
+3. Colour System
+The palette uses exactly 7 colours extracted from the Ronas IT design. Every colour has a defined semantic role — none are decorative without purpose.
+3.1 Primary Palette
+Swatch
+Hex
+Name
+Role
+Usage
+ 
+#181516
+Void Black
+Primary Background
+App background, nav bars, screen base
+ 
+#3F353A
+Charcoal Rose
+Surface / Card
+Chat bubbles (bot), cards, modals
+ 
+#891E3C
+Crimson Pink
+Primary Accent
+Gradient start, active states, CTAs
+ 
+#6F1695
+Deep Violet
+Secondary Accent
+Gradient end, secondary highlights
+ 
+#A44C93
+Mauve Purple
+Tertiary Accent
+Icons, tags, subtle highlights
+ 
+#5C3E45
+Dark Mauve
+Secondary Surface
+Input fields, dividers, inactive tabs
+ 
+#DEDAE3
+Ghost White
+Primary Text / Icons
+Body text, icons, labels on dark bg
+3.2 Gradient Specification
+The signature gradient runs from Crimson Pink (#891E3C) to Deep Violet (#6F1695). It appears on:
+Primary action buttons (Send, Start Voice)
+Active tab / category pill indicators
+Voice waveform animation ring
+AI avatar orb / presence indicator
+Property
+Value
+Notes
+Type
+Linear gradient
+No radial variants in v1.0
+Direction
+135° (top-left to bottom-right)
+Creates diagonal energy, left-to-right reading flow
+Start colour
+#891E3C — Crimson Pink
+Position: 0%
+End colour
+#6F1695 — Deep Violet
+Position: 100%
+CSS
+background: linear-gradient(135deg, #891E3C 0%, #6F1695 100%)
+Use for buttons and active rings
+3.3 Colour Usage Rules
+Never use the gradient as a background for text-heavy areas — legibility breaks below 14px on gradient.
+Ghost White (#DEDAE3) is the only permitted text colour on dark surfaces. Do not use pure white (#FFFFFF) for body text — it creates too much contrast glare.
+Charcoal Rose (#3F353A) must always be clearly distinguishable from the Void Black background — maintain at least 0.5 brightness delta.
+The gradient must not be used for more than 20% of any single screen's visible area.
+4. Typography
+The design uses a clean, modern sans-serif system prioritising readability at small sizes on dark backgrounds. No serif typefaces are used in the UI — this maintains a tech-forward, contemporary feel.
+4.1 Type Scale
+Role
+Size
+Weight
+Colour
+Usage
+Screen Title
+22–24 sp
+700 Bold
+#DEDAE3
+Page headers e.g. 'AI Assistant'
+Section Label
+13–14 sp
+600 SemiBold
+#DEDAE3
+Category titles, tab labels
+Body / Chat
+14–16 sp
+400 Regular
+#DEDAE3
+Chat messages, descriptions
+Input Placeholder
+14 sp
+400 Regular
+#A08090
+Text field hints
+Timestamp / Meta
+11–12 sp
+300 Light
+#A08090
+Message time, history dates
+Button Label
+14–15 sp
+600 SemiBold
+#FFFFFF
+Primary CTA buttons on gradient
+Voice Caption
+12–13 sp
+400 Regular
+#A08090
+Listening state label, voice hint
+4.2 Typography Rules
+Line height: 1.5× font size for body text, 1.2× for headings.
+Letter spacing: -0.2px for headings (tighter, more confident). 0px for body.
+Maximum line length: 36 characters in chat bubbles to prevent runaway text.
+Never left-align user messages — always right-align to create the standard chat paradigm.
+AI messages: always left-aligned with avatar to the left.
+5. Screen Anatomy
+The design comprises three screens. Each screen is described below with its structural zones, components, and layout logic.
+5.1 Home Screen — Dashboard
+The entry point of the app. Sets context, shows what the AI can do, and surfaces recent activity.
+Zone
+Description
+Status Bar
+System status bar. Dark background. White system icons (time, battery, signal).
+App Header
+Left: App name / greeting text in Ghost White. Right: User avatar or settings icon. No visible border — floats on background.
+AI Identity Block
+Centred AI avatar with gradient ring animation. Below: one-line tagline. Acts as the emotional focal point of the home screen.
+Category Chips
+Horizontally scrollable row of interaction category pills (e.g. 'Ask a question', 'Summarise', 'Voice mode'). Active chip has gradient fill. Inactive chips use Dark Mauve (#5C3E45) fill.
+Query History
+Vertical list of recent user queries. Each row: icon left, query text, timestamp right. Surface: Charcoal Rose card. Tap to resume conversation.
+Bottom Nav Bar
+3–4 tab icons (Home, Chat, Voice, Settings). Active tab: gradient icon. Inactive: Ghost White at 50% opacity. Background: Void Black.
+Figure 5.1 — Home screen layout: avatar block (top) → categories (mid) → history cards (bottom)
+5.2 Chat Screen — Text Conversation
+The primary interaction surface. Clean, distraction-free messaging interface optimised for conversational clarity.
+Zone
+Description
+Chat Header
+Left: back arrow. Centre: AI name + 'Online' status dot (green). Right: overflow menu (3-dot). Subtle bottom divider in Dark Mauve.
+Message Thread
+Scrollable conversation list. AI messages: left-aligned, Charcoal Rose bubble, Ghost White text, small AI avatar left. User messages: right-aligned, gradient fill bubble, white text.
+Typing Indicator
+Three animated dots in AI bubble position. Appears while streaming response. Dots pulse in gradient colours.
+Input Bar
+Full-width text field on Dark Mauve (#5C3E45) background. Left: attachment/image icon. Right: send button (gradient circle, white arrow icon). Floating above bottom nav.
+Message Timestamps
+Appear centred between message groups (not on every bubble). Ghost White at 40% opacity. 11sp.
+Figure 5.2 — Chat screen: header → scrollable thread → fixed input bar
+5.3 Voice Screen — Audio Input
+Full-screen voice interaction mode. Maximises the feeling of speaking to the AI naturally, with minimal visual noise.
+Zone
+Description
+Background
+Full-screen Void Black. Optionally: subtle gradient radial glow emanating from the mic button for ambiance.
+Close / Back
+Top-left X or down-arrow icon. Ghost White. Minimal — does not distract from the listening state.
+Waveform / Ring
+Animated waveform or pulsing ring centred on screen. Gradient-coloured (Crimson Pink → Deep Violet). Ring expands on audio detection, contracts during silence.
+Microphone Button
+Large (64–72dp) circular gradient button. Centre of screen or lower-centre. Active state: animated ring. Inactive: static gradient fill. White mic icon inside.
+State Label
+Text below mic: 'Listening...', 'Processing...', 'Tap to speak'. Ghost White, 13sp, Light weight. Updates in real-time.
+Transcript Preview
+Scrollable text at bottom showing live transcription as user speaks. Ghost White on translucent dark surface. Fades in as words are recognised.
+Figure 5.3 — Voice screen: minimal chrome, full-screen focus on mic + waveform animation
+6. Component Library
+6.1 Buttons
+Variant
+Background
+Text
+Use case
+Primary
+Gradient 135° (#891E3C → #6F1695)
+#FFFFFF  Bold 15sp
+Main CTA — Send, Start, Confirm
+Secondary
+#5C3E45 Dark Mauve fill
+#DEDAE3  Regular 14sp
+Cancel, Back, secondary actions
+Ghost
+Transparent, 1px border #5C3E45
+#DEDAE3  Regular 14sp
+Tertiary, destructive-safe actions
+Icon Button
+Gradient (circular, 48–64dp)
+White icon, no label
+Mic trigger, send in input bar
+Chip/Pill
+Active: gradient. Inactive: #5C3E45
+#FFFFFF or #DEDAE3  SemiBold 13sp
+Category filters, quick replies
+Corner radius for all buttons: 12dp. Icon buttons: fully circular (border-radius: 50%). Minimum touch target: 44×44dp (WCAG AA).
+6.2 Chat Bubbles
+Type
+Alignment
+Background
+Corner Radius
+Max Width
+AI message
+Left
+#3F353A Charcoal Rose
+4 12 12 12 dp
+75% screen width
+User message
+Right
+Gradient 135°
+12 4 12 12 dp
+75% screen width
+System note
+Centre
+Transparent
+8 dp all
+Intrinsic
+6.3 Input Field
+Background: Dark Mauve (#5C3E45), border-radius 28dp (pill shape).
+Placeholder: 'Ask me anything...' — Muted colour (#A08090), 14sp.
+Active/focused state: 1dp border in Mauve Purple (#A44C93).
+Left icon: paperclip or image attachment. Right icon: gradient send circle.
+Multi-line: field expands up to 4 lines before scroll activates.
+6.4 History Cards
+Background: Charcoal Rose (#3F353A). Border-radius: 16dp.
+Left icon: 12dp gradient circle with category icon inside.
+Primary text: Ghost White, 14sp, Regular. Truncated at 1 line.
+Secondary text: timestamp, Muted (#A08090), 11sp.
+Right: chevron arrow, Ghost White at 40% opacity.
+Divider between cards: 1dp line, Dark Mauve.
+6.5 AI Avatar / Identity Element
+Shape: Circle, 72–80dp diameter.
+Base fill: Charcoal Rose (#3F353A) with subtle inner glow.
+Ring: animated gradient ring, 3dp stroke, rotates continuously.
+Icon/image inside: abstract AI mark or stylised initial — white.
+Active/listening state: ring pulses in sync with audio amplitude.
+7. Layout & Spacing
+7.1 Grid System
+Property
+Value
+Rationale
+Layout columns
+4 columns
+Standard mobile grid
+Column gutter
+16dp
+Generous, prevents crowding on small screens
+Left/right margin
+16–20dp
+Content doesn't touch screen edge
+Chat bubble margin
+12dp from edge
+Avatar + 8dp gap + bubble start
+Section spacing
+24–32dp between sections
+Clear visual hierarchy
+Bottom nav height
+56dp + safe area
+iOS/Android safe area compliance
+7.2 Spacing Scale (8dp base)
+All spacing follows an 8dp base grid: 4, 8, 12, 16, 24, 32, 48, 64dp. Never use odd values like 10dp or 15dp — they break the rhythm.
+Token
+Value
+Where used
+space-1
+4dp
+Icon inner padding, tight text pairs
+space-2
+8dp
+Between icon and text label
+space-3
+12dp
+Card internal padding (compact)
+space-4
+16dp
+Card padding, screen horizontal margin
+space-6
+24dp
+Between sections, input bar top padding
+space-8
+32dp
+Between major screen zones
+8. Motion & Animation
+Motion is used sparingly and purposefully. It serves to confirm actions, indicate AI state, and create a sense of aliveness — never for decoration.
+Element
+Animation
+Duration
+Trigger
+AI Avatar ring
+Rotate + pulse
+Continuous / 2s loop
+Always on home screen
+Voice waveform
+Amplitude scale
+Real-time
+Audio input detected
+Mic button ring
+Expand + fade
+600ms ease-out
+Listening state active
+Typing dots
+Bounce stagger
+400ms / dot
+AI generating response
+Message appear
+Fade + slide up
+250ms ease-out
+New message added
+Chip press
+Scale 0.95
+100ms ease
+Tap on category chip
+Screen transition
+Slide + fade
+300ms ease-in-out
+Navigate between screens
+Easing: use ease-out for entrance animations (feels natural, decelerates into place). Use ease-in for exit animations (accelerates out cleanly). Never use linear for UI motion.
+9. Iconography
+Style: Outlined icons with 1.5–2dp stroke weight. Consistent corner radius (2dp) on all icon paths.
+Size: 24×24dp standard. 20×20dp for dense contexts (history rows). 28–32dp for bottom nav.
+Colour: Ghost White (#DEDAE3) on dark surfaces. White (#FFFFFF) on gradient surfaces.
+Active state: Gradient fill (not outline) for the active nav tab icon only.
+Recommended library: Phosphor Icons or Lucide — both have the outlined, rounded-corner style matching this design.
+Never mix filled and outlined icon styles on the same screen.
+10. Accessibility
+Requirement
+Standard
+Implementation
+Colour contrast — body text
+WCAG AA 4.5:1
+#DEDAE3 on #181516 = 9.8:1 ✓ Passes
+Colour contrast — large text
+WCAG AA 3:1
+All heading combinations pass ✓
+Touch targets
+44×44dp min
+All buttons, chips, nav icons meet minimum
+Screen reader labels
+WCAG 1.1.1
+All icons must have contentDescription / accessibilityLabel
+Motion reduction
+WCAG 2.3.3
+Respect prefers-reduced-motion. Disable waveform & ring animations.
+Focus indicators
+WCAG 2.4.7
+2dp gradient outline on keyboard/D-pad focus
+Text resize
+WCAG 1.4.4
+UI must reflow at 200% system font scale without truncation
+11. Adapting This Design for ElderCare AI
+This section documents how the Ronas IT design concept should be adapted when applying it to the ElderCare AI project specifically.
+11.1 Keep (Direct Carry-Over)
+Dark background palette — reduces eye strain for elderly users, especially at night.
+Large, circular mic button on the voice screen — ideal for users with reduced fine motor control.
+Category chip navigation — replaces complex menus with a single-tap interaction model.
+Chat history cards on home screen — gives elderly users a clear way to resume interrupted conversations.
+Gradient as primary CTA highlight — draws attention without text instruction.
+11.2 Modify
+Increase minimum font size from 13–14sp to 16–18sp throughout — WCAG AAA for elderly users.
+Increase chat bubble corner radius to 20dp — softer appearance is more approachable for seniors.
+Add an emergency button (floating, red) persistent across all screens — not present in original design.
+Replace abstract AI avatar with a friendly illustrated character — more relatable for non-tech users.
+Slow TTS speed toggle on voice screen — gTTS slow=True mode, accessible via settings icon.
+11.3 Add
+Bottom sheet for scheme details — tapping a scheme name expands a card with apply / call CTA.
+Voice transcript always visible (not just on voice screen) — builds trust with users unsure of STT accuracy.
+Source badge on AI messages — small pill showing 'Government Schemes' or 'Medication Guide'.
+High-contrast mode toggle — inverts to light background for users with low vision.
+12. Design Tokens — Quick Reference
+Token
+Value
+Description
+color.bg.primary
+#181516
+App background
+color.bg.surface
+#3F353A
+Cards, AI bubbles
+color.bg.input
+#5C3E45
+Input fields
+color.accent.primary
+#891E3C
+Gradient start / CTA
+color.accent.secondary
+#6F1695
+Gradient end
+color.accent.tertiary
+#A44C93
+Icons, chips
+color.text.primary
+#DEDAE3
+Body text on dark
+color.text.muted
+#A08090
+Timestamps, hints
+color.text.onAccent
+#FFFFFF
+Text on gradient
+gradient.primary
+135° #891E3C → #6F1695
+All CTAs and active states
+radius.button
+12dp
+Standard button radius
+radius.bubble.ai
+4 12 12 12 dp
+AI chat bubble
+radius.bubble.user
+12 4 12 12 dp
+User chat bubble
+radius.card
+16dp
+History and info cards
+radius.input
+28dp
+Pill-shaped input field
+radius.chip
+20dp
+Category chips
+spacing.screen.margin
+16–20dp
+Left/right screen margin
+motion.duration.short
+100–250ms
+Micro-interactions
+motion.duration.standard
+300ms
+Screen transitions
+motion.easing.enter
+ease-out
+Entrance animations
+motion.easing.exit
+ease-in
+Exit animations
+— End of Design Document —
+Based on Ronas IT Mobile AI Chatbot concept · Dribbble #25640525 · ronasit.com
+

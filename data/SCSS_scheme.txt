@@ -1,0 +1,18 @@
+Senior Citizens Savings Scheme (SCSS)
+
+Overview:
+The Senior Citizens Savings Scheme (SCSS) is a government-backed retirement benefits program. Senior citizens resident in India can invest a lump sum in the scheme, individually or jointly, and get access to regular income along with tax benefits. The current interest rate is 8.2% per annum.
+
+Eligibility:
+- Individuals aged 60 years or above.
+- Retirees aged 55 years or more but less than 60 years, if they open the account within one month of receiving retirement benefits.
+- Retired defense personnel can open the account at 50 years of age.
+
+Key Features:
+- Maximum Investment: Rs. 30 Lakhs.
+- Tenure: 5 years (extendable by another 3 years).
+- Premature Withdrawal: Allowed after 1 year with a penalty of 1.5% of the deposit. After 2 years, penalty is 1%.
+- Tax Benefit: Deposits qualify for deduction under Section 80C of the Income Tax Act up to Rs. 1.5 Lakhs per annum.
+
+How to Apply:
+You can open an SCSS account at any authorized bank or post office by filling out the application form with KYC documents and proof of age.
